@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Interest Sphere Grid // YouTube Visualizer</title>
+</head>
+
+<body>
+    <div id="app">
+        <!-- Endel-style background shader -->
+        <canvas id="bg-canvas"></canvas>
+
+        <!-- Three.js scene container -->
+        <div id="scene-container"></div>
+
+        <!-- UI Overlays -->
+        <div class="ui-layer" id="hud">
+            <header>
+                <h1 class="glitch-text" data-text="INTEREST SPHERE">INTEREST SPHERE</h1>
+                <div class="subtitle">// ARCHIVE EXPLORER</div>
+            </header>
+
+            <nav id="category-scroller">
+                <!-- Dynamically populated -->
+            </nav>
+
+            <div id="info-panel" class="hidden">
+                <div class="panel-content">
+                    <div class="category-tag" id="panel-category">CATEGORY</div>
+                    <h2 id="node-title">NODE_NAME</h2>
+                    <div class="stats">
+                        <span class="count" id="node-count">00</span>
+                        <span class="label">VIDEOS</span>
+                    </div>
+                    <div class="video-grid" id="video-list"></div>
+                </div>
+            </div>
+
+            <footer class="controls-hint">
+                <div class="hint-item"><span class="key">LMB</span> ROTATE</div>
+                <div class="hint-item"><span class="key">RMB</span> PAN</div>
+                <div class="hint-item"><span class="key">SCROLL</span> ZOOM</div>
+                <div class="separator">|</div>
+                <div class="hint-item interactable" id="load-data-btn">[ LOAD DATA ]</div>
+                <input type="file" id="file-upload" accept=".json" style="display: none;" />
+            </footer>
+        </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interest Sphere Grid</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@300;500;700&family=Zen+Maru+Gothic:wght@400;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background: #0a0a12;
+            color: #fff;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #shader-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+        
+        #three-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        .ui-overlay {
+            position: fixed;
+            z-index: 10;
+            pointer-events: none;
+        }
+        
+        .ui-overlay > * {
+            pointer-events: auto;
+        }
+        
+        /* Top header */
+        .header {
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 24px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            background: linear-gradient(135deg, #ffd6e0, #c3b1e1, #a8d8ea);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 40px rgba(195, 177, 225, 0.5);
+        }
+        
+        .logo span {
+            font-size: 0.7em;
+            opacity: 0.7;
+        }
+        
+        /* Category pills - horizontal selector */
+        .category-bar {
+            bottom: 32px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 0 24px;
+        }
+        
+        .category-pill {
+            padding: 10px 20px;
+            border-radius: 24px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .category-pill::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .category-pill:hover::before {
+            left: 100%;
+        }
+        
+        .category-pill:hover {
+            transform: translateY(-3px) scale(1.05);
+            border-color: var(--cat-color, #c3b1e1);
+            box-shadow: 0 8px 32px rgba(195, 177, 225, 0.3);
+        }
+        
+        .category-pill.active {
+            background: var(--cat-color, #c3b1e1);
+            color: #1a1a2e;
+            border-color: var(--cat-color, #c3b1e1);
+            font-weight: 700;
+        }
+        
+        /* Node info panel */
+        .info-panel {
+            top: 50%;
+            right: 32px;
+            transform: translateY(-50%);
+            width: 320px;
+            background: rgba(10, 10, 18, 0.85);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 28px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            pointer-events: none;
+        }
+        
+        .info-panel.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        .info-panel h2 {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            font-size: 1.3rem;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, var(--panel-color, #ffd6e0), #fff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .info-panel .category-tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            background: var(--panel-color, #c3b1e1);
+            color: #1a1a2e;
+            margin-bottom: 16px;
+            font-weight: 700;
+        }
+        
+        .info-panel .video-count {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--panel-color, #a8d8ea);
+            line-height: 1;
+            margin-bottom: 4px;
+        }
+        
+        .info-panel .video-label {
+            font-size: 0.8rem;
+            opacity: 0.6;
+            margin-bottom: 20px;
+        }
+        
+        .info-panel .video-list {
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 16px;
+        }
+        
+        .info-panel .video-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px;
+            border-radius: 12px;
+            margin-bottom: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .info-panel .video-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+            transform: translateX(4px);
+        }
+        
+        .info-panel .video-thumb {
+            width: 48px;
+            height: 36px;
+            border-radius: 6px;
+            background: linear-gradient(135deg, var(--panel-color, #c3b1e1), rgba(255,255,255,0.1));
+            flex-shrink: 0;
+        }
+        
+        .info-panel .video-title {
+            font-size: 0.8rem;
+            line-height: 1.3;
+            opacity: 0.9;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+        
+        /* Instructions */
+        .instructions {
+            top: 50%;
+            left: 32px;
+            transform: translateY(-50%);
+            font-size: 0.8rem;
+            opacity: 0.5;
+            line-height: 2;
+        }
+        
+        .instructions kbd {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            font-family: inherit;
+            margin-right: 8px;
+        }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+        
+        /* Loading state */
+        .loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0a0a12;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 0.8s, visibility 0.8s;
+        }
+        
+        .loading.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+        
+        .loading-orb {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ffd6e0, #c3b1e1, #a8d8ea);
+            animation: pulse 2s ease-in-out infinite, float 3s ease-in-out infinite;
+        }
+        
+        .loading-text {
+            margin-top: 24px;
+            font-size: 0.9rem;
+            opacity: 0.6;
+            letter-spacing: 0.2em;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.1); opacity: 1; }
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading screen -->
+    <div class="loading" id="loading">
+        <div class="loading-orb"></div>
+        <div class="loading-text">MAPPING INTERESTS</div>
+    </div>
+    
+    <!-- Endel-style shader background -->
+    <canvas id="shader-bg"></canvas>
+    
+    <!-- Three.js sphere grid -->
+    <div id="three-container"></div>
+    
+    <!-- UI Overlays -->
+    <div class="ui-overlay header">
+        <div class="logo">INTEREST SPHERE <span>// YouTube History</span></div>
+    </div>
+    
+    <div class="ui-overlay instructions">
+        <div><kbd>Drag</kbd> Rotate view</div>
+        <div><kbd>Scroll</kbd> Zoom in/out</div>
+        <div><kbd>Click</kbd> Select node</div>
+    </div>
+    
+    <div class="ui-overlay info-panel" id="info-panel">
+        <div class="category-tag" id="panel-category">Category</div>
+        <h2 id="panel-title">Node Title</h2>
+        <div class="video-count" id="panel-count">0</div>
+        <div class="video-label">videos watched</div>
+        <div class="video-list" id="panel-videos"></div>
+    </div>
+    
+    <div class="ui-overlay category-bar" id="category-bar"></div>
+
+    <!-- Shader for Endel-style background -->
+    <script id="bg-vertex" type="x-shader/x-vertex">
+        varying vec2 vUv;
+        void main() {
+            vUv = uv;
+            gl_Position = vec4(position, 1.0);
+        }
+    </script>
+    
+    <script id="bg-fragment" type="x-shader/x-fragment">
+        precision highp float;
+        
+        uniform float uTime;
+        uniform vec2 uResolution;
+        uniform vec3 uColor1;
+        uniform vec3 uColor2;
+        uniform vec3 uColor3;
+        
+        varying vec2 vUv;
+        
+        // Simplex noise functions
+        vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec3 permute(vec3 x) { return mod289(((x*34.0)+1.0)*x); }
+        
+        float snoise(vec2 v) {
+            const vec4 C = vec4(0.211324865405187, 0.366025403784439,
+                               -0.577350269189626, 0.024390243902439);
+            vec2 i  = floor(v + dot(v, C.yy));
+            vec2 x0 = v -   i + dot(i, C.xx);
+            vec2 i1;
+            i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+            vec4 x12 = x0.xyxy + C.xxzz;
+            x12.xy -= i1;
+            i = mod289(i);
+            vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0))
+                + i.x + vec3(0.0, i1.x, 1.0));
+            vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy),
+                dot(x12.zw,x12.zw)), 0.0);
+            m = m*m;
+            m = m*m;
+            vec3 x = 2.0 * fract(p * C.www) - 1.0;
+            vec3 h = abs(x) - 0.5;
+            vec3 ox = floor(x + 0.5);
+            vec3 a0 = x - ox;
+            m *= 1.79284291400159 - 0.85373472095314 * (a0*a0 + h*h);
+            vec3 g;
+            g.x  = a0.x  * x0.x  + h.x  * x0.y;
+            g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+            return 130.0 * dot(m, g);
+        }
+        
+        float fbm(vec2 p) {
+            float value = 0.0;
+            float amplitude = 0.5;
+            float frequency = 1.0;
+            for(int i = 0; i < 5; i++) {
+                value += amplitude * snoise(p * frequency);
+                amplitude *= 0.5;
+                frequency *= 2.0;
+            }
+            return value;
+        }
+        
+        void main() {
+            vec2 uv = vUv;
+            vec2 aspect = vec2(uResolution.x / uResolution.y, 1.0);
+            vec2 p = uv * aspect;
+            
+            // Slow, breathing movement
+            float t = uTime * 0.08;
+            
+            // Multiple noise layers for organic feel
+            float n1 = fbm(p * 1.5 + t * 0.3);
+            float n2 = fbm(p * 2.0 - t * 0.2 + vec2(100.0));
+            float n3 = fbm(p * 0.8 + t * 0.1 + vec2(50.0, 100.0));
+            
+            // Combine noises
+            float blend = (n1 + n2 * 0.5 + n3 * 0.3) * 0.5 + 0.5;
+            blend = smoothstep(0.2, 0.8, blend);
+            
+            // Color mixing - pastel palette
+            vec3 color = mix(uColor1, uColor2, blend);
+            color = mix(color, uColor3, n3 * 0.5 + 0.25);
+            
+            // Add subtle vignette
+            float vignette = 1.0 - length((uv - 0.5) * 1.2);
+            vignette = smoothstep(0.0, 1.0, vignette);
+            color *= 0.3 + vignette * 0.2;
+            
+            // Add subtle grain
+            float grain = fract(sin(dot(uv * uTime, vec2(12.9898, 78.233))) * 43758.5453);
+            color += (grain - 0.5) * 0.02;
+            
+            gl_FragColor = vec4(color, 1.0);
+        }
+    </script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ============================================
+        // SAMPLE DATA - Replace with your YouTube data
+        // ============================================
+        const CATEGORIES = {
+            'Music Production': {
+                color: '#ffd6e0',
+                videos: [
+                    { title: 'Ableton Live 12 - Complete Beginner Tutorial', id: 'abc123' },
+                    { title: 'How to Make Lo-Fi Hip Hop Beats', id: 'def456' },
+                    { title: 'Strudel Live Coding Tutorial', id: 'ghi789' },
+                    { title: 'Mixing Vocals - Pro Tips', id: 'jkl012' },
+                    { title: 'Synthesis Basics with Serum', id: 'mno345' },
+                ],
+                size: 42
+            },
+            'Game Development': {
+                color: '#c3b1e1',
+                videos: [
+                    { title: 'Godot 4 Complete Course', id: 'pqr678' },
+                    { title: 'Phaser 3 Tutorial Series', id: 'stu901' },
+                    { title: 'Unity VR Development Guide', id: 'vwx234' },
+                    { title: 'Pixel Art for Games', id: 'yza567' },
+                ],
+                size: 38
+            },
+            'Web Development': {
+                color: '#a8d8ea',
+                videos: [
+                    { title: 'Three.js Journey Course', id: 'bcd890' },
+                    { title: 'React 19 New Features', id: 'efg123' },
+                    { title: 'WebGL Shaders Deep Dive', id: 'hij456' },
+                    { title: 'Tailwind CSS Tips', id: 'klm789' },
+                    { title: 'FastAPI Tutorial', id: 'nop012' },
+                    { title: 'Building PWAs', id: 'qrs345' },
+                ],
+                size: 56
+            },
+            '3D & Blender': {
+                color: '#ffeaa7',
+                videos: [
+                    { title: 'Blender 4.0 Beginner Guide', id: 'tuv678' },
+                    { title: 'Character Rigging Tutorial', id: 'wxy901' },
+                    { title: 'Geometry Nodes Explained', id: 'zab234' },
+                    { title: 'Sculpting Organic Forms', id: 'cde567' },
+                ],
+                size: 34
+            },
+            'Philosophy & Psychology': {
+                color: '#dfe6e9',
+                videos: [
+                    { title: 'Carl Jung - Shadow Work', id: 'fgh890' },
+                    { title: 'Enneagram Deep Dive', id: 'ijk123' },
+                    { title: 'Alan Watts Lectures', id: 'lmn456' },
+                    { title: 'Stoicism in Modern Life', id: 'opq789' },
+                ],
+                size: 28
+            },
+            'Filipino Culture': {
+                color: '#fab1a0',
+                videos: [
+                    { title: 'Learn Tagalog - Basics', id: 'rst012' },
+                    { title: 'Filipino Food Tour', id: 'uvw345' },
+                    { title: 'History of the Philippines', id: 'xyz678' },
+                ],
+                size: 22
+            },
+            'Comedy & Entertainment': {
+                color: '#81ecec',
+                videos: [
+                    { title: 'Stand-up Comedy Writing', id: 'abc901' },
+                    { title: 'Improv Techniques', id: 'def234' },
+                    { title: 'Comedy Podcast Clips', id: 'ghi567' },
+                    { title: 'Sketch Writing Workshop', id: 'jkl890' },
+                ],
+                size: 31
+            },
+            'Voice Acting': {
+                color: '#fd79a8',
+                videos: [
+                    { title: 'Voice Acting for Beginners', id: 'mno123' },
+                    { title: 'Character Voice Tutorial', id: 'pqr456' },
+                    { title: 'Home Studio Setup', id: 'stu789' },
+                ],
+                size: 18
+            },
+            'ADHD & Productivity': {
+                color: '#a29bfe',
+                videos: [
+                    { title: 'ADHD Systems That Work', id: 'vwx012' },
+                    { title: 'Body Doubling Explained', id: 'yza345' },
+                    { title: 'Dopamine Menu Ideas', id: 'bcd678' },
+                    { title: 'Time Blindness Tips', id: 'efg901' },
+                    { title: 'Task Initiation Hacks', id: 'hij234' },
+                ],
+                size: 45
+            },
+            'Video Essays': {
+                color: '#74b9ff',
+                videos: [
+                    { title: 'Why Final Fantasy X Matters', id: 'klm567' },
+                    { title: 'The Art of Yakuza Games', id: 'nop890' },
+                    { title: 'Analysis: Monster Hunter Rise', id: 'qrs123' },
+                ],
+                size: 24
+            },
+            'Cooking & Food': {
+                color: '#55efc4',
+                videos: [
+                    { title: 'Easy Adobo Recipe', id: 'tuv456' },
+                    { title: 'Meal Prep for ADHD', id: 'wxy789' },
+                    { title: 'Budget Japanese Cooking', id: 'zab012' },
+                ],
+                size: 19
+            },
+            'Spirituality': {
+                color: '#e17055',
+                videos: [
+                    { title: 'Meditation for Beginners', id: 'cde345' },
+                    { title: 'Tarot Reading Guide', id: 'fgh678' },
+                    { title: 'Shadow Integration Work', id: 'ijk901' },
+                ],
+                size: 16
+            }
+        };
+
+        // ============================================
+        // ENDEL-STYLE SHADER BACKGROUND
+        // ============================================
+        class ShaderBackground {
+            constructor() {
+                this.canvas = document.getElementById('shader-bg');
+                this.gl = this.canvas.getContext('webgl');
+                this.program = null;
+                this.uniforms = {};
+                this.startTime = Date.now();
+                
+                // Pastel colors (normalized)
+                this.colors = {
+                    color1: [0.1, 0.08, 0.15],    // Deep purple-black
+                    color2: [0.15, 0.1, 0.2],     // Soft purple
+                    color3: [0.1, 0.15, 0.2]      // Soft blue
+                };
+                
+                this.init();
+            }
+            
+            init() {
+                const gl = this.gl;
+                if (!gl) {
+                    console.error('WebGL not supported');
+                    return;
+                }
+                
+                // Compile shaders
+                const vertexShader = this.compileShader(
+                    document.getElementById('bg-vertex').textContent,
+                    gl.VERTEX_SHADER
+                );
+                const fragmentShader = this.compileShader(
+                    document.getElementById('bg-fragment').textContent,
+                    gl.FRAGMENT_SHADER
+                );
+                
+                // Create program
+                this.program = gl.createProgram();
+                gl.attachShader(this.program, vertexShader);
+                gl.attachShader(this.program, fragmentShader);
+                gl.linkProgram(this.program);
+                
+                if (!gl.getProgramParameter(this.program, gl.LINK_STATUS)) {
+                    console.error('Program link error:', gl.getProgramInfoLog(this.program));
+                    return;
+                }
+                
+                gl.useProgram(this.program);
+                
+                // Create fullscreen quad
+                const vertices = new Float32Array([
+                    -1, -1, 0,
+                     1, -1, 0,
+                    -1,  1, 0,
+                     1,  1, 0
+                ]);
+                
+                const buffer = gl.createBuffer();
+                gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+                gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+                
+                const position = gl.getAttribLocation(this.program, 'position');
+                gl.enableVertexAttribArray(position);
+                gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 0, 0);
+                
+                // Get uniform locations
+                this.uniforms = {
+                    uTime: gl.getUniformLocation(this.program, 'uTime'),
+                    uResolution: gl.getUniformLocation(this.program, 'uResolution'),
+                    uColor1: gl.getUniformLocation(this.program, 'uColor1'),
+                    uColor2: gl.getUniformLocation(this.program, 'uColor2'),
+                    uColor3: gl.getUniformLocation(this.program, 'uColor3')
+                };
+                
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+                this.render();
+            }
+            
+            compileShader(source, type) {
+                const gl = this.gl;
+                const shader = gl.createShader(type);
+                gl.shaderSource(shader, source);
+                gl.compileShader(shader);
+                
+                if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                    console.error('Shader compile error:', gl.getShaderInfoLog(shader));
+                    return null;
+                }
+                return shader;
+            }
+            
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+                this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+            }
+            
+            setColors(color1, color2, color3) {
+                this.colors.color1 = color1;
+                this.colors.color2 = color2;
+                this.colors.color3 = color3;
+            }
+            
+            render() {
+                const gl = this.gl;
+                const time = (Date.now() - this.startTime) / 1000;
+                
+                gl.uniform1f(this.uniforms.uTime, time);
+                gl.uniform2f(this.uniforms.uResolution, this.canvas.width, this.canvas.height);
+                gl.uniform3fv(this.uniforms.uColor1, this.colors.color1);
+                gl.uniform3fv(this.uniforms.uColor2, this.colors.color2);
+                gl.uniform3fv(this.uniforms.uColor3, this.colors.color3);
+                
+                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                
+                requestAnimationFrame(() => this.render());
+            }
+        }
+
+        // ============================================
+        // THREE.JS SPHERE GRID (FFX Style)
+        // ============================================
+        class SphereGrid {
+            constructor(container) {
+                this.container = container;
+                this.scene = new THREE.Scene();
+                this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                this.nodes = [];
+                this.connections = [];
+                this.raycaster = new THREE.Raycaster();
+                this.mouse = new THREE.Vector2();
+                this.selectedNode = null;
+                this.hoveredNode = null;
+                this.isDragging = false;
+                this.previousMousePosition = { x: 0, y: 0 };
+                this.targetRotation = { x: 0, y: 0 };
+                this.currentRotation = { x: 0, y: 0 };
+                this.autoRotate = true;
+                
+                this.init();
+            }
+            
+            init() {
+                // Renderer setup
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.container.appendChild(this.renderer.domElement);
+                
+                // Camera position
+                this.camera.position.z = 25;
+                
+                // Create node group for rotation
+                this.nodeGroup = new THREE.Group();
+                this.scene.add(this.nodeGroup);
+                
+                // Create nodes from categories
+                this.createNodes();
+                this.createConnections();
+                
+                // Event listeners
+                window.addEventListener('resize', () => this.onResize());
+                this.renderer.domElement.addEventListener('mousedown', (e) => this.onMouseDown(e));
+                this.renderer.domElement.addEventListener('mousemove', (e) => this.onMouseMove(e));
+                this.renderer.domElement.addEventListener('mouseup', () => this.onMouseUp());
+                this.renderer.domElement.addEventListener('wheel', (e) => this.onWheel(e));
+                this.renderer.domElement.addEventListener('click', (e) => this.onClick(e));
+                
+                // Touch events for mobile
+                this.renderer.domElement.addEventListener('touchstart', (e) => this.onTouchStart(e));
+                this.renderer.domElement.addEventListener('touchmove', (e) => this.onTouchMove(e));
+                this.renderer.domElement.addEventListener('touchend', () => this.onTouchEnd());
+                
+                // Start animation
+                this.animate();
+            }
+            
+            createNodes() {
+                const categories = Object.entries(CATEGORIES);
+                const totalNodes = categories.length;
+                
+                // Arrange in a spherical pattern with some randomness
+                categories.forEach(([name, data], index) => {
+                    // Fibonacci sphere distribution
+                    const phi = Math.acos(1 - 2 * (index + 0.5) / totalNodes);
+                    const theta = Math.PI * (1 + Math.sqrt(5)) * index;
+                    
+                    const radius = 12;
+                    const x = radius * Math.sin(phi) * Math.cos(theta);
+                    const y = radius * Math.sin(phi) * Math.sin(theta);
+                    const z = radius * Math.cos(phi);
+                    
+                    // Node size based on video count
+                    const nodeSize = 0.5 + (data.size / 60) * 1.5;
+                    
+                    // Create node geometry
+                    const geometry = new THREE.SphereGeometry(nodeSize, 32, 32);
+                    
+                    // Parse hex color
+                    const color = new THREE.Color(data.color);
+                    
+                    // Create glowing material
+                    const material = new THREE.MeshBasicMaterial({
+                        color: color,
+                        transparent: true,
+                        opacity: 0.85
+                    });
+                    
+                    const mesh = new THREE.Mesh(geometry, material);
+                    mesh.position.set(x, y, z);
+                    mesh.userData = { name, ...data };
+                    
+                    // Add glow ring
+                    const ringGeometry = new THREE.RingGeometry(nodeSize * 1.2, nodeSize * 1.5, 32);
+                    const ringMaterial = new THREE.MeshBasicMaterial({
+                        color: color,
+                        transparent: true,
+                        opacity: 0.3,
+                        side: THREE.DoubleSide
+                    });
+                    const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+                    ring.lookAt(this.camera.position);
+                    mesh.add(ring);
+                    mesh.ring = ring;
+                    
+                    // Add outer glow
+                    const glowGeometry = new THREE.SphereGeometry(nodeSize * 1.8, 16, 16);
+                    const glowMaterial = new THREE.MeshBasicMaterial({
+                        color: color,
+                        transparent: true,
+                        opacity: 0.1
+                    });
+                    const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+                    mesh.add(glow);
+                    mesh.glow = glow;
+                    
+                    this.nodeGroup.add(mesh);
+                    this.nodes.push(mesh);
+                });
+            }
+            
+            createConnections() {
+                // Create connections between nearby nodes
+                const connectionMaterial = new THREE.LineBasicMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.1
+                });
+                
+                for (let i = 0; i < this.nodes.length; i++) {
+                    for (let j = i + 1; j < this.nodes.length; j++) {
+                        const distance = this.nodes[i].position.distanceTo(this.nodes[j].position);
+                        
+                        // Connect nodes that are close enough
+                        if (distance < 12) {
+                            const geometry = new THREE.BufferGeometry().setFromPoints([
+                                this.nodes[i].position,
+                                this.nodes[j].position
+                            ]);
+                            const line = new THREE.Line(geometry, connectionMaterial.clone());
+                            line.userData = { from: i, to: j };
+                            this.nodeGroup.add(line);
+                            this.connections.push(line);
+                        }
+                    }
+                }
+            }
+            
+            onResize() {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+            
+            onMouseDown(e) {
+                this.isDragging = true;
+                this.autoRotate = false;
+                this.previousMousePosition = { x: e.clientX, y: e.clientY };
+            }
+            
+            onMouseMove(e) {
+                this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+                this.mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                
+                if (this.isDragging) {
+                    const deltaX = e.clientX - this.previousMousePosition.x;
+                    const deltaY = e.clientY - this.previousMousePosition.y;
+                    
+                    this.targetRotation.y += deltaX * 0.005;
+                    this.targetRotation.x += deltaY * 0.005;
+                    
+                    this.previousMousePosition = { x: e.clientX, y: e.clientY };
+                }
+                
+                // Hover detection
+                this.raycaster.setFromCamera(this.mouse, this.camera);
+                const intersects = this.raycaster.intersectObjects(this.nodes);
+                
+                if (intersects.length > 0) {
+                    const node = intersects[0].object;
+                    if (this.hoveredNode !== node) {
+                        if (this.hoveredNode) this.unhoverNode(this.hoveredNode);
+                        this.hoveredNode = node;
+                        this.hoverNode(node);
+                    }
+                    this.renderer.domElement.style.cursor = 'pointer';
+                } else {
+                    if (this.hoveredNode) {
+                        this.unhoverNode(this.hoveredNode);
+                        this.hoveredNode = null;
+                    }
+                    this.renderer.domElement.style.cursor = 'grab';
+                }
+            }
+            
+            onMouseUp() {
+                this.isDragging = false;
+                setTimeout(() => { this.autoRotate = true; }, 3000);
+            }
+            
+            onWheel(e) {
+                e.preventDefault();
+                this.camera.position.z += e.deltaY * 0.02;
+                this.camera.position.z = Math.max(10, Math.min(50, this.camera.position.z));
+            }
+            
+            onClick(e) {
+                this.raycaster.setFromCamera(this.mouse, this.camera);
+                const intersects = this.raycaster.intersectObjects(this.nodes);
+                
+                if (intersects.length > 0) {
+                    const node = intersects[0].object;
+                    this.selectNode(node);
+                }
+            }
+            
+            onTouchStart(e) {
+                if (e.touches.length === 1) {
+                    this.isDragging = true;
+                    this.autoRotate = false;
+                    this.previousMousePosition = {
+                        x: e.touches[0].clientX,
+                        y: e.touches[0].clientY
+                    };
+                }
+            }
+            
+            onTouchMove(e) {
+                if (this.isDragging && e.touches.length === 1) {
+                    const deltaX = e.touches[0].clientX - this.previousMousePosition.x;
+                    const deltaY = e.touches[0].clientY - this.previousMousePosition.y;
+                    
+                    this.targetRotation.y += deltaX * 0.005;
+                    this.targetRotation.x += deltaY * 0.005;
+                    
+                    this.previousMousePosition = {
+                        x: e.touches[0].clientX,
+                        y: e.touches[0].clientY
+                    };
+                }
+            }
+            
+            onTouchEnd() {
+                this.isDragging = false;
+                setTimeout(() => { this.autoRotate = true; }, 3000);
+            }
+            
+            hoverNode(node) {
+                node.scale.setScalar(1.3);
+                node.material.opacity = 1;
+                if (node.glow) node.glow.material.opacity = 0.3;
+                
+                // Highlight connected lines
+                this.connections.forEach(line => {
+                    const nodeIndex = this.nodes.indexOf(node);
+                    if (line.userData.from === nodeIndex || line.userData.to === nodeIndex) {
+                        line.material.opacity = 0.4;
+                    }
+                });
+            }
+            
+            unhoverNode(node) {
+                if (node !== this.selectedNode) {
+                    node.scale.setScalar(1);
+                    node.material.opacity = 0.85;
+                    if (node.glow) node.glow.material.opacity = 0.1;
+                }
+                
+                // Reset lines
+                this.connections.forEach(line => {
+                    const nodeIndex = this.nodes.indexOf(this.selectedNode);
+                    if (line.userData.from !== nodeIndex && line.userData.to !== nodeIndex) {
+                        line.material.opacity = 0.1;
+                    }
+                });
+            }
+            
+            selectNode(node) {
+                // Deselect previous
+                if (this.selectedNode) {
+                    this.selectedNode.scale.setScalar(1);
+                    this.selectedNode.material.opacity = 0.85;
+                }
+                
+                this.selectedNode = node;
+                node.scale.setScalar(1.4);
+                node.material.opacity = 1;
+                
+                // Update info panel
+                this.updateInfoPanel(node.userData);
+                
+                // Update category bar
+                this.updateCategoryBar(node.userData.name);
+                
+                // Highlight connections
+                this.connections.forEach(line => {
+                    const nodeIndex = this.nodes.indexOf(node);
+                    if (line.userData.from === nodeIndex || line.userData.to === nodeIndex) {
+                        line.material.opacity = 0.5;
+                    } else {
+                        line.material.opacity = 0.05;
+                    }
+                });
+            }
+            
+            updateInfoPanel(data) {
+                const panel = document.getElementById('info-panel');
+                const categoryTag = document.getElementById('panel-category');
+                const title = document.getElementById('panel-title');
+                const count = document.getElementById('panel-count');
+                const videoList = document.getElementById('panel-videos');
+                
+                panel.style.setProperty('--panel-color', data.color);
+                categoryTag.textContent = 'Category';
+                categoryTag.style.background = data.color;
+                title.textContent = data.name;
+                count.textContent = data.size;
+                count.style.color = data.color;
+                
+                // Populate video list
+                videoList.innerHTML = data.videos.map(v => `
+                    <div class="video-item" onclick="window.open('https://youtube.com/watch?v=${v.id}', '_blank')">
+                        <div class="video-thumb" style="background: linear-gradient(135deg, ${data.color}, rgba(255,255,255,0.1))"></div>
+                        <div class="video-title">${v.title}</div>
+                    </div>
+                `).join('');
+                
+                panel.classList.add('visible');
+            }
+            
+            updateCategoryBar(selectedName) {
+                const pills = document.querySelectorAll('.category-pill');
+                pills.forEach(pill => {
+                    if (pill.dataset.category === selectedName) {
+                        pill.classList.add('active');
+                    } else {
+                        pill.classList.remove('active');
+                    }
+                });
+            }
+            
+            focusCategory(categoryName) {
+                const node = this.nodes.find(n => n.userData.name === categoryName);
+                if (node) {
+                    this.selectNode(node);
+                }
+            }
+            
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                
+                // Auto rotation
+                if (this.autoRotate) {
+                    this.targetRotation.y += 0.001;
+                }
+                
+                // Smooth rotation
+                this.currentRotation.x += (this.targetRotation.x - this.currentRotation.x) * 0.05;
+                this.currentRotation.y += (this.targetRotation.y - this.currentRotation.y) * 0.05;
+                
+                this.nodeGroup.rotation.x = this.currentRotation.x;
+                this.nodeGroup.rotation.y = this.currentRotation.y;
+                
+                // Make rings face camera
+                this.nodes.forEach(node => {
+                    if (node.ring) {
+                        node.ring.quaternion.copy(this.camera.quaternion);
+                    }
+                });
+                
+                // Animate node breathing
+                const time = Date.now() * 0.001;
+                this.nodes.forEach((node, i) => {
+                    const breathe = 1 + Math.sin(time + i * 0.5) * 0.05;
+                    if (node !== this.selectedNode && node !== this.hoveredNode) {
+                        node.scale.setScalar(breathe);
+                    }
+                });
+                
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // ============================================
+        // INITIALIZE
+        // ============================================
+        let shaderBg, sphereGrid;
+        
+        function init() {
+            // Create shader background
+            shaderBg = new ShaderBackground();
+            
+            // Create sphere grid
+            sphereGrid = new SphereGrid(document.getElementById('three-container'));
+            
+            // Create category pills
+            const categoryBar = document.getElementById('category-bar');
+            Object.entries(CATEGORIES).forEach(([name, data]) => {
+                const pill = document.createElement('div');
+                pill.className = 'category-pill';
+                pill.textContent = name;
+                pill.dataset.category = name;
+                pill.style.setProperty('--cat-color', data.color);
+                pill.addEventListener('click', () => {
+                    sphereGrid.focusCategory(name);
+                });
+                categoryBar.appendChild(pill);
+            });
+            
+            // Hide loading screen
+            setTimeout(() => {
+                document.getElementById('loading').classList.add('hidden');
+            }, 1500);
+        }
+        
+        // Start when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
